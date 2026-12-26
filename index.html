@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2027 Taiwan PASS 三天環島・互動儀表板</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    /* 極簡日系無印風 (Minimalist Japanese Style — aligned with hokkaido-2027) */
+    :root {
+      --bg: #f7f6f2;
+      --card: #ffffff;
+      --primary: #2c2c2c;
+      --primary-light: #f0efe9;
+      --accent: #78716c;
+      --text: #292524;
+      --muted: #78716c;
+      --border: #e5e4df;
+      --warn-bg: #faf8f5;
+      --warn-border: #d6d3cd;
+      --warn-text: #57534e;
+      --ok-bg: #f4f5f2;
+      --ok-text: #3f4a3c;
+      --radius: 8px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans TC", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      letter-spacing: 0.015em;
+      padding: 20px;
+    }
+    .container { max-width: 1020px; margin: 0 auto; }
+    header {
+      background: #ffffff;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 24px 28px;
+      border-radius: var(--radius);
+      margin-bottom: 18px;
+    }
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    header h1 { font-size: 24px; color: var(--primary); }
+    .subtitle { font-size: 13.5px; color: var(--muted); margin-bottom: 14px; }
+    .countdown-pill {
+      display: inline-block;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fcd34d;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .train-bar {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      font-size: 13px;
+    }
+    .train-pill {
+      background: var(--primary-light);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      line-height: 1.45;
+    }
+    .train-pill strong { color: var(--primary); }
+    .booking-banner {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      width: 100%;
+      text-align: center;
+      background: var(--card);
+      border: 1px solid #d6d3cd;
+      padding: 10px 8px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tab-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 2px solid #94a3b8;
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+      margin-bottom: 18px;
+      overflow: hidden;
+    }
+    .day-header {
+      background: #dbe4ee;
+      margin: -20px -20px 14px -20px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    .day-title { font-size: 17px; font-weight: 700; color: var(--primary); }
+    .day-date {
+      font-size: 12px;
+      background: #ffffff;
+      color: var(--primary);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+      white-space: nowrap;
+      border: 1px solid #cbd5e1;
+    }
+    .timeline { list-style: none; }
+    .timeline li {
+      position: relative;
+      padding-left: 16px;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+    .timeline li::before {
+      content: "•";
+      position: absolute;
+      left: 0;
+      color: var(--accent);
+      font-weight: bold;
+    }
+    .timeline li.key-train {
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      border-radius: 6px;
+      padding: 6px 10px 6px 22px;
+      margin: 8px 0;
+    }
+    .timeline li.key-train::before {
+      left: 8px;
+      color: #0284c7;
+    }
+    .detail-box {
+      display: none;
+      margin-top: 6px;
+      padding: 8px 12px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      color: #334155;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .guide-box {
+      display: none;
+      margin-top: 8px;
+      padding: 10px 12px;
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      border-radius: 8px;
+      font-size: 13px;
+      color: #334155;
+      line-height: 1.6;
+    }
+    .alert {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .alert-ok {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      color: #065f46;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    /* Tables & Controls */
+    .budget-controls {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .control-group input, .control-group select {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 14px;
+      width: 150px;
+      background: #fff;
+      color: var(--text);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td {
+      text-align: left;
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 13px; background: var(--primary-light); }
+    td input[type="number"] {
+      width: 110px;
+      padding: 6px 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 14px;
+      background: #fff;
+    }
+    .summary-box {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .stat {
+      background: var(--primary-light);
+      padding: 14px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .stat-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .stat-value { font-size: 22px; font-weight: 800; color: var(--primary); margin-top: 4px; }
+
+    /* Checklist */
+    .progress-wrap {
+      background: var(--border);
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 10px 0 18px;
+    }
+    .progress-bar {
+      height: 100%;
+      background: var(--primary);
+      width: 0%;
+      transition: width 0.3s;
+    }
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px dashed var(--border);
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .check-item input { width: 17px; height: 17px; margin-top: 3px; accent-color: var(--primary); cursor: pointer; flex-shrink: 0; }
+    .check-item.done span { text-decoration: line-through; color: var(--muted); }
+
+    /* Transit / PASS Result */
+    .transit-result {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: 8px;
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      font-weight: 600;
+      font-size: 14.5px;
+      line-height: 1.55;
+      border: 1px solid var(--border);
+    }
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: var(--primary-light);
+      color: var(--primary);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .tag-blue { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .tag-green { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+    .tag-amber { background: #fffbeb; color: #92400e; border-color: #fcd34d; }
+
+    a { color: #0369a1; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .back-to-top {
+      position: fixed;
+      right: 16px;
+      bottom: 14px;
+      z-index: 999;
+      background: rgba(255, 255, 255, 0.85);
+      color: var(--text);
+      border: 1px solid #d6d3cd;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .back-to-top:hover { transform: translateY(-2px); }
+
+    .map-filter-btn {
+      background: var(--card);
+      border: 1px solid #d6d3cd;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .map-filter-btn.active, .map-filter-btn:hover {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    @media (max-width: 640px) {
+      body { padding: 8px 6px; }
+      header { padding: 16px 14px; border-radius: 10px; margin-bottom: 14px; }
+      header h1 { font-size: clamp(16px, 4.5vw, 20px); }
+      .train-bar { grid-template-columns: 1fr; }
+      .tabs {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+      }
+      .tabs .tab-btn {
+        font-size: 13.5px;
+        padding: 10px 4px;
+      }
+      .card { padding: 14px 12px; border-radius: 10px; }
+      .day-header {
+        margin: -14px -12px 12px -12px;
+        padding: 10px 12px;
+      }
+      th, td { padding: 8px 6px; font-size: 13px; }
+    }
+
+    /* Print Layout */
+    #print-container { display: none; }
+    @media print {
+      @page { size: A4 portrait; margin: 8mm; }
+      body {
+        background: #ffffff !important;
+        font-size: 9px !important;
+        line-height: 1.35 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .container, .back-to-top { display: none !important; }
+      #print-container { display: block !important; width: 100% !important; }
+      #print-container header { padding: 8px 12px !important; margin-bottom: 8px !important; border: 1px solid #94a3b8 !important; }
+      #print-container header h1 { font-size: 14px !important; margin-bottom: 4px !important; }
+      #print-container .train-bar { grid-template-columns: repeat(2, 1fr) !important; gap: 4px !important; font-size: 8.5px !important; }
+      #print-container .train-pill { padding: 4px 6px !important; }
+      #print-container .booking-banner { padding: 5px 8px !important; font-size: 8.5px !important; margin-top: 6px !important; }
+      #print-container .print-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 8px !important; }
+      #print-container .card {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+        padding: 8px 10px !important;
+        margin-bottom: 8px !important;
+        box-shadow: none !important;
+        border: 1px solid #94a3b8 !important;
+      }
+      #print-container .day-header { margin: -8px -10px 6px -10px !important; padding: 6px 10px !important; }
+      #print-container .day-title { font-size: 11px !important; }
+      #print-container .day-date { font-size: 8px !important; padding: 1px 6px !important; }
+      #print-container .timeline li { font-size: 8.5px !important; margin-bottom: 3px !important; }
+      #print-container .alert, #print-container .alert-ok { padding: 4px 6px !important; font-size: 8px !important; margin-top: 6px !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="header-top">
+        <h1>🚆 2027 Taiwan PASS 三天環島（3 天 2 夜）</h1>
+        <span class="countdown-pill" id="tripCountdown">距離出發計算中…</span>
+      </div>
+      <p class="subtitle">2027/01/30（六）– 02/01（一）｜屏東 → 花蓮 → 宜蘭・頭城 → 台北 → 屏東（逆時針鐵道環島）</p>
+
+      <div class="train-bar">
+        <div class="train-pill"><strong>Day 1（1/30 六）301 次自強 3000（南迴）</strong><br />07:28 屏東 → 10:59 花蓮（需劃位）</div>
+        <div class="train-pill"><strong>Day 2（1/31 日）411 次自強 3000</strong><br />09:55 花蓮 → 11:01 宜蘭（不停頭城・需劃位）</div>
+        <div class="train-pill"><strong>Day 2（1/31 日）277 次自強號</strong><br />16:09 頭城 → 約 17:35 台北（需劃位）</div>
+        <div class="train-pill"><strong>Day 3（2/1 一）165 次自強 3000</strong><br />13:51 台北 → 18:09 屏東（需劃位）</div>
+      </div>
+
+      <div class="booking-banner">
+        🔔 <strong>搶票＆購票重要時程</strong>：要先劃位的對號車共 4 班（<strong>301、411、277、165</strong>），約 <strong>1/1（五）與 1/4（一）</strong>開放訂票；<strong>12/30（三）晚上</strong>提醒購買 Taiwan PASS 並準備訂票！
+      </div>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('itinerary', this)">📅 每日行程與提醒</button>
+      <button class="tab-btn" onclick="switchTab('tripMapPanel', this)">🗺️ 環島互動地圖</button>
+      <button class="tab-btn" onclick="switchTab('trains', this)">🎫 車次與票券攻略</button>
+      <button class="tab-btn" onclick="switchTab('budget', this)">💰 旅費預算試算</button>
+      <button class="tab-btn" onclick="switchTab('packing', this)">🎒 行前與行李清單</button>
+      <button class="tab-btn" onclick="switchTab('food', this)">🍜 沿線美食清單</button>
+      <button class="tab-btn" onclick="switchTab('officialLinks', this)">🔗 官方網站與連結</button>
+      <button class="tab-btn" onclick="openPrintView()">🖨️ 列印版</button>
+    </div>
+
+    <!-- Tab 1: Itinerary -->
+    <div id="itinerary" class="panel active">
+      <div class="grid-2">
+        <!-- Day 1 -->
+        <div class="card">
+          <div class="day-header">
+            <span class="day-title">Day 1｜屏東 → 花蓮・理想星巴克・七星潭</span>
+            <span class="day-date">1/30（六）｜住花蓮</span>
+          </div>
+          <ul class="timeline">
+            <li><strong>07:00</strong> 抵達屏東站，憑紙本 Taiwan PASS 三日券至窗口取座位券</li>
+            <li class="key-train">
+              <strong>07:28</strong> 屏東搭 <strong>301 次自強 3000（南迴）</strong>→ <strong>10:59</strong> 花蓮（車程 3 小時 31 分）
+              <a href="#" onclick="toggleDetail('d1-301'); return false;" title="點擊查看車次與乘車提醒" style="margin-left:4px;">🚆</a>
+              <div id="d1-301" class="detail-box">
+                <strong>• 座位與車型</strong>：EMU3000 新自強號，全車對號座（無站票），務必先劃位並憑紙本三日券取座位券。<br />
+                <strong>• 沿途亮點</strong>：經枋寮、大武、太麻里、台東與花東縱谷，建議靠右側看南迴太平洋海景！<br />
+                <strong>• 備餐提醒</strong>：車程逾 3.5 小時，可先在屏東站買早餐與飲水。
+              </div>
+            </li>
+            <li><strong>11:00–11:30</strong> 花蓮車站（可先寄放行李或確認飯店位置）</li>
+            <li><strong>11:30–12:30</strong> 花蓮市區午餐</li>
+            <li>
+              <strong>約 12:40</strong> 區間車 花蓮 → 壽豐（約 20 分鐘，<strong>PASS 內含</strong>）
+              <a href="#" onclick="toggleDetail('d1-sf'); return false;" title="點擊查看轉乘說明" style="margin-left:4px;">🚕</a>
+              <div id="d1-sf" class="detail-box">
+                <strong>• 壽豐轉計程車</strong>：出壽豐站轉搭計程車約 10 分鐘、車資約 <strong>NT$ 180</strong> 抵理想星巴克。<br />
+                <strong>• 回程叫車</strong>：建議去程就跟司機留電話或預約 15:00 接送，避免現場叫車久候，確保順接區間車回花蓮。
+              </div>
+            </li>
+            <li><strong>13:00</strong> 壽豐站轉計程車（約 10 分鐘、約 180 元）前往理想星巴克</li>
+            <li><strong>13:15–15:00</strong> 理想星巴克＋理想 PAARK 水岸生活園區</li>
+            <li><strong>15:00</strong> 計程車回壽豐站，搭區間車返回花蓮站</li>
+            <li><strong>16:00–17:30</strong> 七星潭看海（黃昏海景與鵝卵石海灘）</li>
+            <li><strong>18:00</strong> 花蓮飯店 Check-in、稍作休息</li>
+            <li><strong>19:00–21:00</strong> 東大門夜市晚餐逛街，夜宿花蓮</li>
+          </ul>
+          <div class="alert">💡 <strong>小提醒</strong>：1 月底花蓮日落約 17:35，16:00 到七星潭正好可看夕陽與藍調海景；海邊風大記得帶防風外套。</div>
+          <div style="margin-top:10px;">
+            <a href="#" onclick="toggleDetail('d1-guide'); return false;" style="font-size:13px; font-weight:600; color:#0284c7;">📖 當日攻略（景點特色・必吃備案）▾</a>
+            <div id="d1-guide" class="guide-box">
+              <strong>✨ 理想星巴克＆理想 PAARK</strong>：童話木瓦小屋造型，旁有落羽松與運河水岸（花蓮縣壽豐鄉豐坪路三段 289 號），園區內還有摩洛哥風建築與全台特色 7-11。<br />
+              <strong>🍽️ 市區午餐備案</strong>：玉里橋頭臭豆腐花蓮店、液香扁食／戴記扁食、耕壽司、周家蒸餃。<br />
+              <strong>🌙 東大門夜市必吃</strong>：福町夜市、原住民一條街、自強夜市區（林記燒番麥、第一家烤肉串、蔣家官財板、妙不可言果汁）。
+            </div>
+          </div>
+        </div>
+
+        <!-- Day 2 -->
+        <div class="card">
+          <div class="day-header">
+            <span class="day-title">Day 2｜花蓮 → 宜蘭・蘭博 → 台北</span>
+            <span class="day-date">1/31（日）｜住台北車站周邊</span>
+          </div>
+          <ul class="timeline">
+            <li><strong>08:30</strong> 起床、飯店早餐、退房（本日行李帶著走）</li>
+            <li class="key-train">
+              <strong>09:55</strong> 花蓮搭 <strong>411 次自強 3000</strong> → <strong>11:01</strong> 宜蘭（不停頭城・車程 1 小時 6 分）
+              <a href="#" onclick="toggleDetail('d2-411'); return false;" title="點擊查看轉乘提醒" style="margin-left:4px;">🚆</a>
+              <div id="d2-411" class="detail-box">
+                <strong>• 行李寄放建議</strong>：宜蘭站與頭城站皆有寄物櫃，若不想提行李逛幾米公園／蘭博，可評估在宜蘭站先短暫寄放，或帶輕便登機箱／後背包移動。<br />
+                <strong>• 注意</strong>：411 次不停頭城，故先在宜蘭站下車吃午餐、逛幾米公園，再搭區間車北上頭城。
+              </div>
+            </li>
+            <li><strong>11:01–12:30</strong> 宜蘭市區午餐、幾米公園、宜蘭酒廠</li>
+            <li><strong>約 12:44</strong> 區間車 宜蘭 → 頭城（約 15 分鐘，PASS 內含）</li>
+            <li>
+              <strong>13:00</strong> 頭城站步行 20 分鐘或搭公車 <strong>紅1／131</strong> 至蘭陽博物館
+              <a href="#" onclick="toggleDetail('d2-lym'); return false;" title="點擊查看蘭陽博物館資訊" style="margin-left:4px;">🏛️</a>
+              <div id="d2-lym" class="detail-box">
+                <strong>• 開放時間</strong>：09:00–17:00（16:30 停止售票，每週三休館；<strong>1/31 週日正常開館</strong>）。<br />
+                <strong>• 門票</strong>：全票 NT$ 100、學生票 NT$ 50（可現場購票或刷悠遊卡）。<br />
+                <strong>• 交通彈性</strong>：若攜帶行李或遇雨，頭城站外搭計程車到蘭博車程約 5 分鐘，省時又輕鬆。
+              </div>
+            </li>
+            <li><strong>13:30–15:20</strong> 蘭陽博物館參觀（常設展：山、平原、海與建築光影）</li>
+            <li><strong>15:20</strong> 離開蘭博，步行／公車回頭城站，順逛頭城老街吃點心</li>
+            <li class="key-train"><strong>16:09</strong> 頭城搭 <strong>277 次自強號</strong> → <strong>約 17:35</strong> 台北（車程約 1 小時 26 分）</li>
+            <li>
+              <strong>17:35–18:00</strong> 台北車站換 <strong>北北基好玩卡</strong>（<strong>雄獅門市營業到 19:00</strong>）、車站住宿 Check-in
+              <a href="#" onclick="toggleDetail('d2-lion'); return false;" title="點擊查看兌換提醒" style="margin-left:4px;">🎫</a>
+              <div id="d2-lion" class="detail-box">
+                <strong>• 兌換時間卡控</strong>：277 次約 17:35 抵台北，務必優先前往台北車站北二門內／大廳「雄獅旅遊門市」兌換北北基好玩卡，<strong>最晚 19:00 前完成</strong>！<br />
+                <strong>• 順序建議</strong>：先換票 → 再去車站周邊飯店 Check-in，避免錯過門市打烊。
+              </div>
+            </li>
+            <li><strong>19:00–21:30</strong> 西門町或寧夏夜市晚餐逛街，夜宿台北</li>
+          </ul>
+          <div class="alert">⚠️ <strong>關鍵時間點</strong>：16:09 頭城發車的 277 次務必準時上車；抵達台北後先去雄獅門市換北北基好玩卡（19:00 打烊）再回飯店！</div>
+          <div style="margin-top:10px;">
+            <a href="#" onclick="toggleDetail('d2-guide'); return false;" style="font-size:13px; font-weight:600; color:#0284c7;">📖 當日攻略（宜蘭・頭城・台北晚餐）▾</a>
+            <div id="d2-guide" class="guide-box">
+              <strong>🍽️ 宜蘭市區</strong>：蒜味肉羹、正常鮮肉小籠包、十六崁瓜仔雞麵；幾米公園就在車站左側步行 2 分鐘，酒廠可試吃紅麴香腸。<br />
+              <strong>🍡 頭城老街點心</strong>：阿宗芋冰城、小涼圓、頭城車站阿伯炸蛋蔥油餅、聯發芋冰老店。<br />
+              <strong>🌃 台北晚間二選一</strong>：想逛街買東西選「西門町」（阿宗麵線、天天利）；想專攻台灣古早味小吃選「寧夏夜市」（圓環邊蚵仔煎、劉芋仔蛋黃芋餅、豬肝榮仔）。
+            </div>
+          </div>
+        </div>
+
+        <!-- Day 3 -->
+        <div class="card">
+          <div class="day-header">
+            <span class="day-title">Day 3｜台北青島豆漿・總統府 → 返抵屏東</span>
+            <span class="day-date">2/1（一）｜返家日</span>
+          </div>
+          <ul class="timeline">
+            <li><strong>07:30</strong> 退房，行李寄放台北車站置物櫃（建議選靠近台鐵閘門／東三門或地下街區）</li>
+            <li><strong>07:40</strong> 搭捷運 台北車站 → 東門站（淡水信義線），步行約 6 分鐘</li>
+            <li>
+              <strong>08:00–08:40</strong> 青島豆漿店早餐（必點：燒餅、肉餅、鹹豆漿）
+              <a href="#" onclick="toggleDetail('d3-bf'); return false;" title="點擊查看營業資訊" style="margin-left:4px;">🥟</a>
+              <div id="d3-bf" class="detail-box">
+                <strong>• 地址</strong>：台北市中正區杭州南路一段 139-3 號（近信義路二段口）。<br />
+                <strong>• 營業時間</strong>：週一～週六 05:30–11:30（週日公休，<strong>2/1 週一正常營業</strong>）。<br />
+                <strong>• 招牌特色</strong>：炭火缸爐烤的焦香肉餅、燒餅、韭菜盒與古早味微焦香豆漿／鹹豆漿。
+              </div>
+            </li>
+            <li><strong>08:40</strong> 搭捷運 東門站 → 中正紀念堂站（或直接沿信義路／仁愛路步行約 15–18 分）至總統府</li>
+            <li>
+              <strong>09:00–11:30</strong> <strong>總統府參觀</strong>（平日場 09:00–12:00、11:30 前入府，免費免預約）
+              <a href="#" onclick="toggleDetail('d3-op'); return false;" title="點擊查看入府須知" style="margin-left:4px;">🏛️</a>
+              <div id="d3-op" class="detail-box">
+                <strong>• 入府規定</strong>：個人（未滿 15 人）免預約，現場排隊並出示<strong>有效身分證件（身分證／健保卡／駕照）</strong>通過安檢後由寶慶路與博愛路口入府。<br />
+                <strong>• 安檢提醒</strong>：勿攜帶大型背包、剪刀、長柄雨傘或違禁品（大件行李已寄台北車站最剛好）。<br />
+                <strong>• 🎁 2027 期間限定</strong>：總統府 116 年春聯及紅包袋配合開放參觀發送至 <strong>2/3（三）</strong>，2/1 參觀正好有機會領取！
+              </div>
+            </li>
+            <li><strong>11:30–12:30</strong> 總統府／博愛特區／西門附近午餐</li>
+            <li><strong>12:45</strong> 返回台北車站取行李，準備進站候車</li>
+            <li class="key-train"><strong>13:51</strong> 台北搭 <strong>165 次自強 3000</strong> → <strong>18:09</strong> 屏東（車程 4 小時 18 分，順利完成環島！）</li>
+          </ul>
+          <div class="alert-ok">✅ <strong>已核對營業與開放日</strong>：2/1（一）青島豆漿店正常營業、總統府平日場（09:00–12:00）正常開放，且正好趕上 116 年總統府春聯／紅包袋發送期間（至 2/3）！</div>
+          <div style="margin-top:10px;">
+            <a href="#" onclick="toggleDetail('d3-guide'); return false;" style="font-size:13px; font-weight:600; color:#0284c7;">📖 當日攻略（附近午餐・返程買點心）▾</a>
+            <div id="d3-guide" class="guide-box">
+              <strong>🍜 總統府附近午餐備案</strong>：城中市場老牌牛肉拉麵大王、桃源街老王記牛肉麵、金峰魯肉飯（中正紀念堂旁）、或直接回台北車站微風廣場買台鐵便當／伴手禮上車吃。<br />
+              <strong>🚆 165 次長途提醒</strong>：台北到屏東 4 小時 18 分，上車前可在台北車站買杯手搖飲、點心或台鐵排骨便當，順便幫手機充飽電。
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 2: Trip Map -->
+    <div id="tripMapPanel" class="panel">
+      <div class="card">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+          <h3>🗺️ 三天環島行程互動地圖</h3>
+          <a href="trip_map.html" target="_blank" rel="noopener noreferrer" style="font-size:13px; font-weight:700;">↗ 開啟全螢幕地圖</a>
+        </div>
+        <p style="font-size:13px; color:var(--muted); margin-bottom:12px;">
+          點擊下方按鈕可篩選單日路線與停靠點，點擊地圖標記可一鍵開啟 Google Maps 導航。
+        </p>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px;">
+          <button class="map-filter-btn active" onclick="filterTripMap('all', this)">全部 3 天</button>
+          <button class="map-filter-btn" onclick="filterTripMap(1, this)">Day 1 屏東→花蓮</button>
+          <button class="map-filter-btn" onclick="filterTripMap(2, this)">Day 2 花蓮→宜蘭→台北</button>
+          <button class="map-filter-btn" onclick="filterTripMap(3, this)">Day 3 台北→屏東</button>
+        </div>
+        <div id="tripMap" style="height:480px; width:100%; border-radius:8px; border:1px solid var(--border);"></div>
+      </div>
+    </div>
+
+    <!-- Tab 3: Trains & PASS Guide -->
+    <div id="trains" class="panel">
+      <div class="card">
+        <h3 style="margin-bottom:8px;">🚆 必劃位對號列車總表（4 班）</h3>
+        <p style="font-size:13px; color:var(--muted); margin-bottom:14px;">
+          提醒：<strong>12/30（三）晚上</strong>先買好 Taiwan PASS 並準備搶票，約 <strong>1/1（五）與 1/4（一）</strong>開放訂票。出發當天 07:00 提早到屏東站，憑紙本三日券領取座位券。
+        </p>
+        <div style="overflow-x:auto; -webkit-overflow-scrolling:touch;">
+          <table style="min-width:640px;">
+            <thead>
+              <tr>
+                <th>日期</th>
+                <th>車次／車種</th>
+                <th>區間與時間</th>
+                <th>車程</th>
+                <th>劃位與乘車備註</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Day 1</strong><br /><span style="font-size:12px; color:var(--muted);">1/30（六）</span></td>
+                <td><span class="tag tag-blue">301 次</span><br />自強 3000（南迴）</td>
+                <td><strong>07:28</strong> 屏東 → <strong>10:59</strong> 花蓮</td>
+                <td>3 小時 31 分</td>
+                <td>全車對號座，07:00 抵屏東站憑紙本三日券取座位券</td>
+              </tr>
+              <tr>
+                <td><strong>Day 2</strong><br /><span style="font-size:12px; color:var(--muted);">1/31（日）</span></td>
+                <td><span class="tag tag-green">411 次</span><br />自強 3000</td>
+                <td><strong>09:55</strong> 花蓮 → <strong>11:01</strong> 宜蘭</td>
+                <td>1 小時 06 分</td>
+                <td><strong>不停頭城</strong>，下車後逛宜蘭市區再轉區間車到頭城</td>
+              </tr>
+              <tr>
+                <td><strong>Day 2</strong><br /><span style="font-size:12px; color:var(--muted);">1/31（日）</span></td>
+                <td><span class="tag tag-green">277 次</span><br />自強號</td>
+                <td><strong>16:09</strong> 頭城 → <strong>約 17:35</strong> 台北</td>
+                <td>約 1 小時 26 分</td>
+                <td>抵台北後優先至雄獅門市（營業到 19:00）換北北基好玩卡</td>
+              </tr>
+              <tr>
+                <td><strong>Day 3</strong><br /><span style="font-size:12px; color:var(--muted);">2/1（一）</span></td>
+                <td><span class="tag tag-amber">165 次</span><br />自強 3000</td>
+                <td><strong>13:51</strong> 台北 → <strong>18:09</strong> 屏東</td>
+                <td>4 小時 18 分</td>
+                <td>12:45 先回台北車站取寄放行李，再進站候車</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="alert" style="margin-top:14px;">
+          📌 <strong>區間車免劃位（PASS 內含）</strong>：Day 1 花蓮 ↔ 壽豐（約 20 分，去程約 12:40）、Day 2 宜蘭 → 頭城（約 15 分，約 12:44），憑紙本三日券走人工通道或依站務人員指引進出即可。
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-bottom:8px;">🧮 Taiwan PASS 划算度試算（PASS vs 單買車票）</h3>
+        <p style="font-size:13px; color:var(--muted); margin-bottom:14px;">
+          以下單買票價依台鐵 2025/6/23 新費率估算（可依實際優惠方案自由調整 PASS 入手價與附加票券價值）：
+        </p>
+        <div class="budget-controls">
+          <div class="control-group">
+            <label>Taiwan PASS 入手價（NT$）</label>
+            <input type="number" id="passCostInput" value="2500" step="50" oninput="calcPassValue()" />
+          </div>
+          <div class="control-group">
+            <label>北北基好玩卡／捷運折抵價值（NT$）</label>
+            <input type="number" id="mrtValueInput" value="200" step="10" oninput="calcPassValue()" />
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table style="min-width:520px;">
+            <thead>
+              <tr>
+                <th>台鐵單段行程</th>
+                <th>車種</th>
+                <th>單買預估票價（NT$）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Day 1｜屏東 → 花蓮（301 次）</td><td>自強 3000</td><td>NT$ 811</td></tr>
+              <tr><td>Day 1｜花蓮 ↔ 壽豐（來回）</td><td>區間車</td><td>NT$ 76</td></tr>
+              <tr><td>Day 2｜花蓮 → 宜蘭（411 次）</td><td>自強 3000</td><td>NT$ 340</td></tr>
+              <tr><td>Day 2｜宜蘭 → 頭城</td><td>區間車</td><td>NT$ 31</td></tr>
+              <tr><td>Day 2｜頭城 → 台北（277 次）</td><td>自強號</td><td>NT$ 256</td></tr>
+              <tr><td>Day 3｜台北 → 屏東（165 次）</td><td>自強 3000</td><td>NT$ 1,040</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="passCalcResult" class="transit-result"></div>
+      </div>
+    </div>
+
+    <!-- Tab 4: Budget -->
+    <div id="budget" class="panel">
+      <div class="card">
+        <h3 style="margin-bottom:12px;">💰 三天環島旅費預算試算（台幣 NT$）</h3>
+        <div class="budget-controls">
+          <div class="control-group">
+            <label>同行人數（人）</label>
+            <input type="number" id="peopleCount" value="1" min="1" oninput="calcBudget()" />
+          </div>
+        </div>
+
+        <div style="overflow-x:auto; -webkit-overflow-scrolling:touch; width:100%;">
+          <table style="min-width:640px;">
+            <thead>
+              <tr>
+                <th style="min-width:190px;">項目</th>
+                <th style="min-width:130px;">每人預估（NT$）</th>
+                <th style="min-width:130px;">全團小計（NT$）</th>
+                <th style="min-width:260px;">備註</th>
+              </tr>
+            </thead>
+            <tbody id="budgetRows">
+              <tr>
+                <td>🎫 Taiwan PASS（台鐵三日券＋北北基）</td>
+                <td><input type="number" class="twd-input" value="2500" oninput="calcBudget()" /></td>
+                <td class="row-total" style="font-weight:700; color:var(--primary);"></td>
+                <td>依實際購買方案調整（國旅優惠／雙省方案可再折抵）</td>
+              </tr>
+              <tr>
+                <td>🏨 Day 1 花蓮住宿（1 晚）</td>
+                <td><input type="number" class="twd-input" value="1800" oninput="calcBudget()" /></td>
+                <td class="row-total" style="font-weight:700; color:var(--primary);"></td>
+                <td>1/30（六）週六房價，視雙人房分攤或單人房調整</td>
+              </tr>
+              <tr>
+                <td>🏨 Day 2 台北車站住宿（1 晚）</td>
+                <td><input type="number" class="twd-input" value="1800" oninput="calcBudget()" /></td>
+                <td class="row-total" style="font-weight:700; color:var(--primary);"></td>
+                <td>1/31（日）台北車站周邊</td>
+              </tr>
+              <tr>
+                <td>🚕 當地計程車・公車・置物櫃</td>
+                <td><input type="number" class="twd-input" value="650" oninput="calcBudget()" /></td>
+                <td class="row-total" style="font-weight:700; color:var(--primary);"></td>
+                <td>壽豐↔理想星巴克來回約 360 + 七星潭交通 + 紅1/131 + 北車置物櫃</td>
+              </tr>
+              <tr>
+                <td>🏛️ 景點門票（蘭陽博物館）</td>
+                <td><input type="number" class="twd-input" value="100" oninput="calcBudget()" /></td>
+                <td class="row-total" style="font-weight:700; color:var(--primary);"></td>
+                <td>蘭陽博物館全票 100（學生票 50）；總統府免費參觀</td>
+              </tr>
+              <tr>
+                <td>🍜 三日餐飲・夜市・咖啡點心</td>
+                <td><input type="number" class="twd-input" value="2200" oninput="calcBudget()" /></td>
+                <td class="row-total" style="font-weight:700; color:var(--primary);"></td>
+                <td>理想星巴克、東大門夜市、宜蘭頭城小吃、寧夏／西門、青島豆漿</td>
+              </tr>
+              <tr>
+                <td>🛍️ 伴手禮與雜支預備金</td>
+                <td><input type="number" class="twd-input" value="800" oninput="calcBudget()" /></td>
+                <td class="row-total" style="font-weight:700; color:var(--primary);"></td>
+                <td>花蓮麻糬／剝皮辣椒、宜蘭牛舌餅／奶凍捲、台北名產</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="summary-box">
+          <div class="stat">
+            <div class="stat-label">每人總計（NT$）</div>
+            <div class="stat-value" id="perPersonTwd">NT$ 0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">全團總計（NT$）</div>
+            <div class="stat-value" id="totalTwd">NT$ 0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">每日平均（每人）</div>
+            <div class="stat-value" id="perDayTwd">NT$ 0</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 5: Packing & Pre-trip Checklist -->
+    <div id="packing" class="panel">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <h3>🎒 行前待辦與 3 天輕裝行李檢查表</h3>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span id="packProgressText" style="font-size:13px; font-weight:700; color:var(--primary);">0 / 0 完成</span>
+            <button type="button" onclick="resetChecklist()" style="padding:4px 10px; font-size:12px; border:1px solid #d6d3cd; border-radius:6px; background:#fff; cursor:pointer; color:var(--muted);">重設</button>
+          </div>
+        </div>
+        <div class="progress-wrap"><div class="progress-bar" id="packProgressBar"></div></div>
+        <div class="grid-2" id="checklistContainer"></div>
+      </div>
+    </div>
+
+    <!-- Tab 6: Food -->
+    <div id="food" class="panel">
+      <div class="card">
+        <h3 style="margin-bottom:8px;">🍜 屏東→花蓮→宜蘭→台北・沿線美食清單</h3>
+        <p style="font-size:13px; color:var(--muted); margin-bottom:14px;">
+          彙整三天行程必吃與周邊順路備案，點擊店名可直接開啟 Google Maps 導航。
+        </p>
+        <div style="overflow-x:auto; -webkit-overflow-scrolling:touch;">
+          <table style="min-width:680px;">
+            <thead>
+              <tr>
+                <th>地區 / 天數</th>
+                <th>店名（點擊導航）</th>
+                <th>推薦品項</th>
+                <th>備註與營業時間</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="tag tag-blue">花蓮・Day 1</span></td>
+                <td><a href="https://www.google.com/maps/search/?api=1&query=星巴克花蓮理想門市" target="_blank" rel="noopener noreferrer"><strong>星巴克花蓮理想門市 ↗</strong></a></td>
+                <td>咖啡、在地限定飲品與輕食</td>
+                <td>理想 PAARK 園區內，童話小屋配落羽松湖景</td>
+              </tr>
+              <tr>
+                <td><span class="tag tag-blue">花蓮・Day 1</span></td>
+                <td><a href="https://www.google.com/maps/search/?api=1&query=花蓮市區午餐+戴記扁食+周家蒸餃" target="_blank" rel="noopener noreferrer"><strong>花蓮市區午餐（戴記扁食／周家蒸餃／耕壽司）↗</strong></a></td>
+                <td>扁食湯、小籠包蒸餃、炙燒握壽司</td>
+                <td>11:30–12:30 吃午餐，注意時間別錯過 12:40 往壽豐區間車</td>
+              </tr>
+              <tr>
+                <td><span class="tag tag-blue">花蓮・Day 1</span></td>
+                <td><a href="https://www.google.com/maps/search/?api=1&query=花蓮東大門夜市" target="_blank" rel="noopener noreferrer"><strong>花蓮東大門夜市 ↗</strong></a></td>
+                <td>林記燒番麥、第一家烤肉串、蔣家官財板、原住民竹筒飯</td>
+                <td>19:00–21:00 逛吃，四大區域動線寬敞好走</td>
+              </tr>
+              <tr>
+                <td><span class="tag tag-green">宜蘭・Day 2</span></td>
+                <td><a href="https://www.google.com/maps/search/?api=1&query=宜蘭市區+蒜味肉羹+正常鮮肉小籠包" target="_blank" rel="noopener noreferrer"><strong>宜蘭市區午餐（蒜味肉羹／正常鮮肉小籠包）↗</strong></a></td>
+                <td>蒜味肉羹麵、湯包、瓜仔雞麵</td>
+                <td>11:01 抵宜蘭站後用餐，搭配幾米公園＆酒廠</td>
+              </tr>
+              <tr>
+                <td><span class="tag tag-green">頭城・Day 2</span></td>
+                <td><a href="https://www.google.com/maps/search/?api=1&query=頭城老街+阿宗芋冰城" target="_blank" rel="noopener noreferrer"><strong>頭城老街點心（阿宗芋冰城／車站蔥油餅）↗</strong></a></td>
+                <td>傳統叭噗芋頭冰、炸蛋蔥油餅</td>
+                <td>15:20 離開蘭博後順吃，16:09 搭 277 次北上</td>
+              </tr>
+              <tr>
+                <td><span class="tag tag-amber">台北・Day 2</span></td>
+                <td><a href="https://www.google.com/maps/search/?api=1&query=寧夏夜市" target="_blank" rel="noopener noreferrer"><strong>寧夏夜市 / 西門町 ↗</strong></a></td>
+                <td>圓環邊蚵仔煎、劉芋仔芋餅、阿宗麵線、天天利滷肉飯</td>
+                <td>19:00–21:30 晚間二選一，距台北車站皆近</td>
+              </tr>
+              <tr>
+                <td><span class="tag tag-amber">台北・Day 3</span></td>
+                <td><a href="https://www.google.com/maps/search/?api=1&query=青島豆漿店+杭州南路一段139-3號" target="_blank" rel="noopener noreferrer"><strong>青島豆漿店（已排入行程）↗</strong></a></td>
+                <td><strong>燒餅、焦香肉餅、鹹豆漿</strong>、韭菜盒</td>
+                <td>05:30–11:30（週日休，2/1 週一營業），捷運東門站步行 6 分</td>
+              </tr>
+              <tr>
+                <td><span class="tag tag-amber">台北・Day 3</span></td>
+                <td><a href="https://www.google.com/maps/search/?api=1&query=桃源街老王記牛肉麵" target="_blank" rel="noopener noreferrer"><strong>總統府周邊午餐（桃源街牛肉麵／城中市場／北車台鐵便當）↗</strong></a></td>
+                <td>紅燒牛肉麵、老牌拉麵、經典排骨便當</td>
+                <td>11:30–12:30 用餐，12:45 回北車取行李</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 7: Official Links -->
+    <div id="officialLinks" class="panel">
+      <div class="card">
+        <h3 style="margin-bottom:8px;">🔗 官方網站與實用交通／景點連結</h3>
+        <p style="font-size:13px; color:var(--muted); margin-bottom:14px;">
+          出發前搶票、現場查時刻表與開館公告一鍵直達。
+        </p>
+        <div style="overflow-x:auto; -webkit-overflow-scrolling:touch;">
+          <table style="min-width:620px;">
+            <thead>
+              <tr>
+                <th style="width:22%;">分類 / 天數</th>
+                <th style="width:33%;">設施 / 網站名稱</th>
+                <th style="width:45%;">官方連結</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>票券・全行程</strong></td>
+                <td>Taiwan PASS 台鐵版官網</td>
+                <td><a href="https://twpass.tw/TR/index_tw.html" target="_blank" rel="noopener noreferrer">twpass.tw/TR/index_tw.html ↗</a></td>
+              </tr>
+              <tr>
+                <td><strong>交通・全行程</strong></td>
+                <td>台鐵官網（網路訂票／時刻查詢）</td>
+                <td><a href="https://www.railway.gov.tw/tra-tip-web/tip" target="_blank" rel="noopener noreferrer">railway.gov.tw/tra-tip-web/tip ↗</a></td>
+              </tr>
+              <tr>
+                <td><strong>景點・Day 1</strong></td>
+                <td>星巴克 花蓮理想門市（特色門市）</td>
+                <td><a href="https://www.starbucks.com.tw/stores/special/stores_special_promisedland.jspx" target="_blank" rel="noopener noreferrer">starbucks.com.tw（花蓮理想門市）↗</a></td>
+              </tr>
+              <tr>
+                <td><strong>景點・Day 1</strong></td>
+                <td>花蓮理想大地・理想 PAARK 水岸生活</td>
+                <td><a href="https://www.plcresort.com.tw/zh_TW/fun-information" target="_blank" rel="noopener noreferrer">plcresort.com.tw ↗</a></td>
+              </tr>
+              <tr>
+                <td><strong>景點・Day 1</strong></td>
+                <td>花蓮觀光資訊網（七星潭／東大門夜市）</td>
+                <td><a href="https://tour-hualien.hl.gov.tw/" target="_blank" rel="noopener noreferrer">tour-hualien.hl.gov.tw ↗</a></td>
+              </tr>
+              <tr>
+                <td><strong>景點・Day 2</strong></td>
+                <td>宜蘭縣立蘭陽博物館官網（開館／票價）</td>
+                <td><a href="https://www.lym.gov.tw/" target="_blank" rel="noopener noreferrer">lym.gov.tw ↗</a></td>
+              </tr>
+              <tr>
+                <td><strong>交通・Day 2</strong></td>
+                <td>宜蘭勁好行公車動態（紅1／131 路查詢）</td>
+                <td><a href="https://e-landbus.tw/" target="_blank" rel="noopener noreferrer">e-landbus.tw ↗</a></td>
+              </tr>
+              <tr>
+                <td><strong>票券・Day 2</strong></td>
+                <td>北北基好玩卡官網（兌換與使用說明）</td>
+                <td><a href="https://funpass.travel.taipei/" target="_blank" rel="noopener noreferrer">funpass.travel.taipei ↗</a></td>
+              </tr>
+              <tr>
+                <td><strong>景點・Day 3</strong></td>
+                <td>中華民國總統府（平日參觀資訊）</td>
+                <td><a href="https://www.president.gov.tw/Page/124" target="_blank" rel="noopener noreferrer">president.gov.tw/Page/124 ↗</a></td>
+              </tr>
+              <tr>
+                <td><strong>交通・Day 3</strong></td>
+                <td>台北捷運公司（路線圖／車資查詢）</td>
+                <td><a href="https://www.metro.taipei/" target="_blank" rel="noopener noreferrer">metro.taipei ↗</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <button type="button" class="back-to-top" onclick="window.scrollTo({top:0, behavior:'smooth'})">↑ 頂部</button>
+
+  <script>
+    // Countdown to 2027-01-30 (Taipei time)
+    (function updateCountdown() {
+      const el = document.getElementById('tripCountdown');
+      if (!el) return;
+      const tripStart = new Date('2027-01-30T07:00:00+08:00');
+      const now = new Date();
+      const diffDays = Math.ceil((tripStart - now) / (1000 * 60 * 60 * 24));
+      if (diffDays > 0) {
+        el.textContent = `⏳ 距離出發還有 ${diffDays} 天`;
+      } else if (diffDays >= -2) {
+        el.textContent = `🚆 環島進行中！Day ${1 - diffDays}`;
+      } else {
+        el.textContent = `✅ 2027 三天環島完成`;
+      }
+    })();
+
+    function switchTab(panelId, btn) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tabs .tab-btn').forEach(b => b.classList.remove('active'));
+      const target = document.getElementById(panelId);
+      if (target) target.classList.add('active');
+      if (btn) btn.classList.add('active');
+      if (panelId === 'tripMapPanel') {
+        setTimeout(initTripMap, 80);
+      }
+    }
+
+    function toggleDetail(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.style.display = el.style.display === 'block' ? 'none' : 'block';
+    }
+
+    // PASS vs Single Tickets Calculator
+    function calcPassValue() {
+      const passCost = parseFloat(document.getElementById('passCostInput').value || 0);
+      const mrtVal = parseFloat(document.getElementById('mrtValueInput').value || 0);
+      const traSingleTotal = 811 + 76 + 340 + 31 + 256 + 1040; // NT$ 2,554
+      const combinedValue = traSingleTotal + mrtVal;
+      const diff = combinedValue - passCost;
+      const res = document.getElementById('passCalcResult');
+      if (!res) return;
+      if (diff >= 0) {
+        res.style.background = '#ecfdf5';
+        res.style.color = '#065f46';
+        res.style.borderColor = '#a7f3d0';
+        res.innerHTML = `✅ <strong>用 Taiwan PASS 划算！</strong><br />單買 6 段台鐵（約 NT$ ${traSingleTotal.toLocaleString()}）＋北北基捷運折抵（NT$ ${mrtVal.toLocaleString()}）＝ <strong>NT$ ${combinedValue.toLocaleString()}</strong>，比 PASS 入手價（NT$ ${passCost.toLocaleString()}）現省約 <strong>NT$ ${diff.toLocaleString()}</strong>！`;
+      } else {
+        res.style.background = '#fffbeb';
+        res.style.color = '#92400e';
+        res.style.borderColor = '#fcd34d';
+        res.innerHTML = `💡 單買台鐵＋捷運折抵約 <strong>NT$ ${combinedValue.toLocaleString()}</strong>，與 PASS 價差約 NT$ ${Math.abs(diff).toLocaleString()}；若搭配國旅優惠價或再多搭一趟景區接駁就回本囉！`;
+      }
+    }
+
+    // Budget Calculator (TWD)
+    function calcBudget() {
+      const people = Math.max(1, parseInt(document.getElementById('peopleCount').value || 1));
+      let perPerson = 0;
+      document.querySelectorAll('#budgetRows tr').forEach(tr => {
+        const inp = tr.querySelector('.twd-input');
+        const cell = tr.querySelector('.row-total');
+        if (inp) {
+          const val = parseFloat(inp.value || 0);
+          perPerson += val;
+          if (cell) cell.textContent = 'NT$ ' + Math.round(val * people).toLocaleString();
+        }
+      });
+      document.getElementById('perPersonTwd').textContent = 'NT$ ' + Math.round(perPerson).toLocaleString();
+      document.getElementById('totalTwd').textContent = 'NT$ ' + Math.round(perPerson * people).toLocaleString();
+      document.getElementById('perDayTwd').textContent = 'NT$ ' + Math.round(perPerson / 3).toLocaleString();
+    }
+
+    // Packing & Pre-trip Checklist with localStorage persistence
+    const CHECK_STORAGE_KEY = 'hyt2027_checklist_v1';
+    const packingGroups = [
+      {
+        title: "🗓️ 搶票與行前待辦",
+        items: [
+          "12/30（三）晚上購買 Taiwan PASS 並準備訂票",
+          "約 1/1、1/4 開放訂票：劃位 301、411、277、165 四班對號車",
+          "預訂 Day 1 花蓮住宿（1/30 週六晚）",
+          "預訂 Day 2 台北車站周邊住宿（1/31 週日晚）",
+          "確認壽豐站計程車叫車方式（去回程預約）"
+        ]
+      },
+      {
+        title: "📄 證件與必帶票券",
+        items: [
+          "身分證／健保卡正本（Day 3 總統府安檢必帶！）",
+          "紙本 Taiwan PASS 三日券（Day 1 屏東站 07:00 取座位券）",
+          "北北基好玩卡兌換憑證（Day 2 台北車站雄獅門市 19:00 前換）",
+          "悠遊卡／一卡通（加值備用：公車紅1/131、捷運、超商）",
+          "學生證（如適用蘭陽博物館學生票 50 元）＋適量現金（夜市／豆漿店／計程車）"
+        ]
+      },
+      {
+        title: "🧥 1 月底 3 天輕裝穿搭",
+        items: [
+          "防風保暖外套（七星潭海邊與宜蘭／台北 1 月底偏濕冷）",
+          "摺疊傘或輕便雨衣（宜蘭冬季降雨機率高）",
+          "3 天換洗衣物、好走的防滑鞋（頭城步行／市區逛街）",
+          "輕便後背包或登機箱（Day 2 行李隨身、Day 3 寄北車置物櫃）"
+        ]
+      },
+      {
+        title: "🔌 3C 與隨身小物",
+        items: [
+          "行動電源與充電線（南迴與返程自強號長途車程必備）",
+          "耳機（搭火車看風景聽音樂）",
+          "個人藥品、水壺、衛生紙／濕紙巾"
+        ]
+      }
+    ];
+
+    function loadCheckState() {
+      try {
+        return JSON.parse(localStorage.getItem(CHECK_STORAGE_KEY) || '{}');
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveCheckState(state) {
+      try {
+        localStorage.setItem(CHECK_STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function renderChecklist() {
+      const container = document.getElementById('checklistContainer');
+      const state = loadCheckState();
+      container.innerHTML = '';
+      packingGroups.forEach((g, gi) => {
+        const box = document.createElement('div');
+        box.innerHTML = `<h4 style="margin-bottom:8px; color:var(--primary);">${g.title}</h4>`;
+        g.items.forEach((item, ii) => {
+          const key = `g${gi}_i${ii}`;
+          const checked = !!state[key];
+          const label = document.createElement('label');
+          label.className = 'check-item' + (checked ? ' done' : '');
+          label.innerHTML = `<input type="checkbox" data-key="${key}" ${checked ? 'checked' : ''} onchange="toggleCheck(this)" /><span>${item}</span>`;
+          box.appendChild(label);
+        });
+        container.appendChild(box);
+      });
+      updateProgress();
+    }
+
+    function toggleCheck(cb) {
+      cb.parentElement.classList.toggle('done', cb.checked);
+      const state = loadCheckState();
+      state[cb.dataset.key] = cb.checked;
+      saveCheckState(state);
+      updateProgress();
+    }
+
+    function resetChecklist() {
+      if (!confirm('確定要清除所有勾選紀錄嗎？')) return;
+      saveCheckState({});
+      renderChecklist();
+    }
+
+    function updateProgress() {
+      const all = document.querySelectorAll('#checklistContainer input[type="checkbox"]');
+      const checked = document.querySelectorAll('#checklistContainer input[type="checkbox"]:checked');
+      const pct = all.length ? Math.round((checked.length / all.length) * 100) : 0;
+      document.getElementById('packProgressBar').style.width = pct + '%';
+      document.getElementById('packProgressText').textContent = `${checked.length} / ${all.length} 完成 (${pct}%)`;
+    }
+
+    // Leaflet Interactive Map
+    let tripMap = null;
+    let tripLayerGroup = null;
+    const dayColors = { 1: '#0284c7', 2: '#059669', 3: '#d97706' };
+    const tripSpots = [
+      { day: 1, name: '屏東車站（07:28 搭 301 次自強 3000）', lat: 22.6693, lng: 120.4862 },
+      { day: 1, name: '花蓮車站（10:59 抵達・市區午餐）', lat: 23.9933, lng: 121.6015 },
+      { day: 1, name: '壽豐車站（轉計程車約 10 分）', lat: 23.8691, lng: 121.5108 },
+      { day: 1, name: '理想星巴克・理想 PAARK 園區', lat: 23.8639, lng: 121.5292 },
+      { day: 1, name: '七星潭風景區（16:00–17:30）', lat: 24.0297, lng: 121.6300 },
+      { day: 1, name: '花蓮東大門夜市（19:00–21:00）', lat: 23.9729, lng: 121.6114 },
+
+      { day: 2, name: '花蓮車站（09:55 搭 411 次自強 3000）', lat: 23.9933, lng: 121.6015 },
+      { day: 2, name: '宜蘭車站・幾米公園（11:01 抵達）', lat: 24.7544, lng: 121.7582 },
+      { day: 2, name: '宜蘭酒廠（午餐・順遊）', lat: 24.7568, lng: 121.7475 },
+      { day: 2, name: '頭城車站・頭城老街（16:09 搭 277 次）', lat: 24.8592, lng: 121.8226 },
+      { day: 2, name: '蘭陽博物館（13:30–15:20）', lat: 24.8687, lng: 121.8322 },
+      { day: 2, name: '台北車站（換北北基好玩卡・住宿）', lat: 25.0478, lng: 121.5170 },
+      { day: 2, name: '西門町（晚間備案 A）', lat: 25.0422, lng: 121.5081 },
+      { day: 2, name: '寧夏夜市（晚間備案 B）', lat: 25.0558, lng: 121.5153 },
+
+      { day: 3, name: '台北車站（07:30 寄行李 / 13:51 搭 165 次）', lat: 25.0478, lng: 121.5170 },
+      { day: 3, name: '青島豆漿店（08:00–08:40 早餐）', lat: 25.0338, lng: 121.5260 },
+      { day: 3, name: '中華民國總統府（09:00–11:30 參觀）', lat: 25.0400, lng: 121.5119 },
+      { day: 3, name: '屏東車站（18:09 返抵）', lat: 22.6693, lng: 120.4862 }
+    ];
+
+    function initTripMap() {
+      if (!tripMap) {
+        tripMap = L.map('tripMap').setView([23.85, 121.1], 7);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(tripMap);
+        tripLayerGroup = L.layerGroup().addTo(tripMap);
+        filterTripMap('all');
+      } else {
+        tripMap.invalidateSize();
+      }
+    }
+
+    function filterTripMap(dayFilter, btn) {
+      if (btn) {
+        document.querySelectorAll('.map-filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      }
+      if (!tripMap || !tripLayerGroup) return;
+      tripLayerGroup.clearLayers();
+      const daysToShow = dayFilter === 'all' ? [1, 2, 3] : [dayFilter];
+      const bounds = [];
+      daysToShow.forEach(d => {
+        const pts = tripSpots.filter(s => s.day === d);
+        if (!pts.length) return;
+        L.polyline(pts.map(p => [p.lat, p.lng]), { color: dayColors[d], weight: 4, opacity: 0.85 }).addTo(tripLayerGroup);
+        pts.forEach(p => {
+          bounds.push([p.lat, p.lng]);
+          const gUrl = `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
+          L.circleMarker([p.lat, p.lng], {
+            radius: 7, fillColor: dayColors[d], color: '#fff', weight: 2, fillOpacity: 0.95
+          }).bindPopup(`<strong>Day ${p.day}・${p.name}</strong><br/><a href="${gUrl}" target="_blank" rel="noopener noreferrer">🗺️ 在 Google Maps 開啟 ↗</a>`).addTo(tripLayerGroup);
+        });
+      });
+      if (bounds.length) tripMap.fitBounds(bounds, { padding: [30, 30] });
+    }
+
+    // Print View (A4 compact summary)
+    function openPrintView() {
+      let printContainer = document.getElementById('print-container');
+      if (!printContainer) {
+        printContainer = document.createElement('div');
+        printContainer.id = 'print-container';
+        document.body.appendChild(printContainer);
+      }
+      printContainer.innerHTML = '';
+
+      const headerEl = document.querySelector('.container > header');
+      if (headerEl) {
+        const clonedHeader = headerEl.cloneNode(true);
+        const cd = clonedHeader.querySelector('#tripCountdown');
+        if (cd) cd.remove();
+        printContainer.appendChild(clonedHeader);
+      }
+
+      const grid = document.createElement('div');
+      grid.className = 'print-grid';
+      document.querySelectorAll('#itinerary .grid-2 > .card').forEach(card => {
+        const clone = card.cloneNode(true);
+        // Hide interactive links and collapsed boxes in print
+        clone.querySelectorAll('a[onclick^="toggleDetail"]').forEach(a => a.remove());
+        clone.querySelectorAll('.detail-box, .guide-box').forEach(d => d.remove());
+        grid.appendChild(clone);
+      });
+      printContainer.appendChild(grid);
+      window.print();
+    }
+
+    // Initialize
+    calcPassValue();
+    calcBudget();
+    renderChecklist();
+  </script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2027 Taiwan PASS 三天環島・全螢幕互動行程地圖</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans TC", -apple-system, BlinkMacSystemFont, sans-serif; display: flex; flex-direction: column; height: 100vh; background: #1c1917; color: #f5f5f4; }
+    .topbar {
+      padding: 10px 16px; background: #1c1917; border-bottom: 1px solid #44403c;
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+    }
+    .filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .btn {
+      background: #292524; color: #e7e5e4; border: 1px solid #57534e;
+      padding: 6px 12px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover, .btn.active { background: #f5f5f4; border-color: #f5f5f4; color: #1c1917; }
+    .back { color: #d6d3d1; text-decoration: none; font-size: 13px; font-weight: 600; }
+    .back:hover { color: #ffffff; text-decoration: underline; }
+    #tripMap { flex: 1; width: 100%; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="filters">
+      <strong style="font-size:14px; margin-right:6px;">🗺️ Taiwan PASS 三天環島地圖</strong>
+      <button class="btn active" onclick="filterTripMap('all', this)">全部 3 天</button>
+      <button class="btn" onclick="filterTripMap(1, this)">Day 1 屏東→花蓮</button>
+      <button class="btn" onclick="filterTripMap(2, this)">Day 2 花蓮→宜蘭→台北</button>
+      <button class="btn" onclick="filterTripMap(3, this)">Day 3 台北→屏東</button>
+    </div>
+    <a class="back" href="index.html">← 返回儀表板</a>
+  </div>
+  <div id="tripMap"></div>
+
+  <script>
+    const dayColors = { 1: '#0284c7', 2: '#059669', 3: '#d97706' };
+    const tripSpots = [
+      { day: 1, name: '屏東車站（07:28 搭 301 次自強 3000）', lat: 22.6693, lng: 120.4862 },
+      { day: 1, name: '花蓮車站（10:59 抵達・市區午餐）', lat: 23.9933, lng: 121.6015 },
+      { day: 1, name: '壽豐車站（轉計程車約 10 分）', lat: 23.8691, lng: 121.5108 },
+      { day: 1, name: '理想星巴克・理想 PAARK 園區', lat: 23.8639, lng: 121.5292 },
+      { day: 1, name: '七星潭風景區（16:00–17:30）', lat: 24.0297, lng: 121.6300 },
+      { day: 1, name: '花蓮東大門夜市（19:00–21:00）', lat: 23.9729, lng: 121.6114 },
+
+      { day: 2, name: '花蓮車站（09:55 搭 411 次自強 3000）', lat: 23.9933, lng: 121.6015 },
+      { day: 2, name: '宜蘭車站・幾米公園（11:01 抵達）', lat: 24.7544, lng: 121.7582 },
+      { day: 2, name: '宜蘭酒廠（午餐・順遊）', lat: 24.7568, lng: 121.7475 },
+      { day: 2, name: '頭城車站・頭城老街（16:09 搭 277 次）', lat: 24.8592, lng: 121.8226 },
+      { day: 2, name: '蘭陽博物館（13:30–15:20）', lat: 24.8687, lng: 121.8322 },
+      { day: 2, name: '台北車站（換北北基好玩卡・住宿）', lat: 25.0478, lng: 121.5170 },
+      { day: 2, name: '西門町（晚間備案 A）', lat: 25.0422, lng: 121.5081 },
+      { day: 2, name: '寧夏夜市（晚間備案 B）', lat: 25.0558, lng: 121.5153 },
+
+      { day: 3, name: '台北車站（07:30 寄行李 / 13:51 搭 165 次）', lat: 25.0478, lng: 121.5170 },
+      { day: 3, name: '青島豆漿店（08:00–08:40 早餐）', lat: 25.0338, lng: 121.5260 },
+      { day: 3, name: '中華民國總統府（09:00–11:30 參觀）', lat: 25.0400, lng: 121.5119 },
+      { day: 3, name: '屏東車站（18:09 返抵）', lat: 22.6693, lng: 120.4862 }
+    ];
+
+    const tripMap = L.map('tripMap').setView([23.85, 121.1], 7);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(tripMap);
+    const tripLayerGroup = L.layerGroup().addTo(tripMap);
+
+    function filterTripMap(dayFilter, btn) {
+      if (btn) {
+        document.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      }
+      tripLayerGroup.clearLayers();
+      const daysToShow = dayFilter === 'all' ? [1, 2, 3] : [dayFilter];
+      const bounds = [];
+      daysToShow.forEach(d => {
+        const pts = tripSpots.filter(s => s.day === d);
+        if (!pts.length) return;
+        L.polyline(pts.map(p => [p.lat, p.lng]), { color: dayColors[d], weight: 4, opacity: 0.85 }).addTo(tripLayerGroup);
+        pts.forEach(p => {
+          bounds.push([p.lat, p.lng]);
+          const gUrl = `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
+          L.circleMarker([p.lat, p.lng], {
+            radius: 8, fillColor: dayColors[d], color: '#fff', weight: 2, fillOpacity: 0.95
+          }).bindPopup(`<strong>Day ${p.day}・${p.name}</strong><br/><a href="${gUrl}" target="_blank" rel="noopener noreferrer">🗺️ 在 Google Maps 開啟 ↗</a>`).addTo(tripLayerGroup);
+        });
+      });
+      if (bounds.length) tripMap.fitBounds(bounds, { padding: [40, 40] });
+    }
+    filterTripMap('all');
+  </script>
+</body>
+</html>
