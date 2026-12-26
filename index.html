@@ -735,64 +735,69 @@
     <!-- Tab 4: Budget -->
     <div id="budget" class="panel">
       <div class="card">
-        <h3 style="margin-bottom:12px;">💰 三天環島旅費預算試算（台幣 NT$）</h3>
-        <div class="budget-controls">
-          <div class="control-group">
-            <label>同行人數（人）</label>
-            <input type="number" id="peopleCount" value="3" min="1" oninput="calcBudget()" />
-          </div>
-        </div>
+        <h3 style="margin-bottom:6px;">💰 三天環島旅費預算試算（分列 A 與 B｜台幣 NT$）</h3>
+        <p style="font-size:13px; color:var(--muted); margin-bottom:14px;">
+          <strong>A 組</strong>：大人＋13 歲未成年（共 2 人，車票與門票個別購買）｜<strong>B 組</strong>：單獨 1 人｜<strong>住宿與計程車</strong>：預設由 A、B 均分（各付 1/2），所有數字皆可直接點選修改。
+        </p>
 
         <div style="overflow-x:auto; -webkit-overflow-scrolling:touch; width:100%;">
-          <table style="min-width:640px;">
+          <table style="min-width:680px;">
             <thead>
               <tr>
                 <th style="min-width:190px;">項目</th>
-                <th style="min-width:130px;">每人預估（NT$）</th>
-                <th style="min-width:130px;">全團小計（NT$）</th>
-                <th style="min-width:260px;">備註</th>
+                <th style="min-width:130px;">A 組（大人＋13歲）</th>
+                <th style="min-width:130px;">B 組（單人）</th>
+                <th style="min-width:110px;">合計（NT$）</th>
+                <th style="min-width:220px;">分攤方式與備註</th>
               </tr>
             </thead>
             <tbody id="budgetRows">
               <tr>
-                <td>🎫 Taiwan PASS（已購 KKday 國旅 5 折）</td>
-                <td><input type="number" class="twd-input" value="1184" oninput="calcBudget()" /></td>
+                <td>🎫 Taiwan PASS（已購 KKday 5 折）</td>
+                <td><input type="number" class="a-input" value="2368" oninput="calcBudget()" /></td>
+                <td><input type="number" class="b-input" value="1184" oninput="calcBudget()" /></td>
                 <td class="row-total" style="font-weight:700; color:var(--primary);"></td>
-                <td>原價 2,500 → 實付 1,184（含台鐵 3 日＋北北基 2 日＋景區接駁；須 12/31 前開通）</td>
+                <td>13 歲已滿 12 歲須購成人票：A 組 1,184 × 2、B 組 1,184 × 1</td>
               </tr>
               <tr>
-                <td>🏨 Day 1 花蓮站前住宿（1 晚・3 人分攤）</td>
-                <td><input type="number" class="twd-input" value="1100" oninput="calcBudget()" /></td>
+                <td>🏨 Day 1 花蓮站前住宿（1/30 六）</td>
+                <td><input type="number" class="a-input" value="1650" oninput="calcBudget()" /></td>
+                <td><input type="number" class="b-input" value="1650" oninput="calcBudget()" /></td>
                 <td class="row-total" style="font-weight:700; color:var(--primary);"></td>
-                <td>1/30（六）3 人房／4 人房整間約 2,800–3,800（3 人均分）</td>
+                <td>整間 3/4 人房預估 3,300，<strong>A、B 均分（各 1/2）</strong></td>
               </tr>
               <tr>
-                <td>🏨 Day 2 台北站前住宿（1 晚・3 人分攤）</td>
-                <td><input type="number" class="twd-input" value="1100" oninput="calcBudget()" /></td>
+                <td>🏨 Day 2 台北站前住宿（1/31 日）</td>
+                <td><input type="number" class="a-input" value="1650" oninput="calcBudget()" /></td>
+                <td><input type="number" class="b-input" value="1650" oninput="calcBudget()" /></td>
                 <td class="row-total" style="font-weight:700; color:var(--primary);"></td>
-                <td>1/31（日）週日平日價，3 人房／4 人房整間約 2,500–3,800</td>
+                <td>週日平日價整間預估 3,300，<strong>A、B 均分（各 1/2）</strong></td>
               </tr>
               <tr>
-                <td>🚕 當地計程車（3 人合搭）・置物櫃</td>
-                <td><input type="number" class="twd-input" value="480" oninput="calcBudget()" /></td>
+                <td>🚕 當地計程車・置物櫃</td>
+                <td><input type="number" class="a-input" value="700" oninput="calcBudget()" /></td>
+                <td><input type="number" class="b-input" value="700" oninput="calcBudget()" /></td>
                 <td class="row-total" style="font-weight:700; color:var(--primary);"></td>
-                <td>壽豐星巴克來回 + 七星潭來回 + 東大門 + 頭城蘭博來回 + 總統府 + 置物櫃（3 人攤提超省）</td>
+                <td>全趟短程小黃（壽豐星巴克／七星潭／東大門／蘭博／總統府）＋置物櫃約 1,400，預設 A、B 均分</td>
               </tr>
               <tr>
                 <td>🏛️ 景點門票（蘭陽博物館）</td>
-                <td><input type="number" class="twd-input" value="100" oninput="calcBudget()" /></td>
+                <td><input type="number" class="a-input" value="150" oninput="calcBudget()" /></td>
+                <td><input type="number" class="b-input" value="100" oninput="calcBudget()" /></td>
                 <td class="row-total" style="font-weight:700; color:var(--primary);"></td>
-                <td>蘭陽博物館全票 100（學生票 50）；總統府免費參觀</td>
+                <td>A 組：全票 100＋13 歲學生票 50；B 組：全票 100（總統府免費）</td>
               </tr>
               <tr>
                 <td>🍜 三日餐飲・夜市・咖啡點心</td>
-                <td><input type="number" class="twd-input" value="2200" oninput="calcBudget()" /></td>
+                <td><input type="number" class="a-input" value="4000" oninput="calcBudget()" /></td>
+                <td><input type="number" class="b-input" value="2000" oninput="calcBudget()" /></td>
                 <td class="row-total" style="font-weight:700; color:var(--primary);"></td>
-                <td>理想星巴克、東大門夜市、宜蘭頭城小吃、寧夏／西門、青島豆漿</td>
+                <td>以每人三日約 2,000 估算（A 組 2 人、B 組 1 人）</td>
               </tr>
               <tr>
                 <td>🛍️ 伴手禮與雜支預備金</td>
-                <td><input type="number" class="twd-input" value="800" oninput="calcBudget()" /></td>
+                <td><input type="number" class="a-input" value="1200" oninput="calcBudget()" /></td>
+                <td><input type="number" class="b-input" value="800" oninput="calcBudget()" /></td>
                 <td class="row-total" style="font-weight:700; color:var(--primary);"></td>
                 <td>花蓮麻糬／剝皮辣椒、宜蘭牛舌餅／奶凍捲、台北名產</td>
               </tr>
@@ -802,16 +807,16 @@
 
         <div class="summary-box">
           <div class="stat">
-            <div class="stat-label">每人總計（NT$）</div>
-            <div class="stat-value" id="perPersonTwd">NT$ 0</div>
+            <div class="stat-label">A 組總計（大人＋13歲）</div>
+            <div class="stat-value" id="groupATwd">NT$ 0</div>
           </div>
           <div class="stat">
-            <div class="stat-label">全團總計（NT$）</div>
+            <div class="stat-label">B 組總計（單人）</div>
+            <div class="stat-value" id="groupBTwd">NT$ 0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">全團合計（A＋B）</div>
             <div class="stat-value" id="totalTwd">NT$ 0</div>
-          </div>
-          <div class="stat">
-            <div class="stat-label">每日平均（每人）</div>
-            <div class="stat-value" id="perDayTwd">NT$ 0</div>
           </div>
         </div>
       </div>
@@ -1093,22 +1098,23 @@
       }
     }
 
-    // Budget Calculator (TWD)
+    // Budget Calculator (TWD — Group A: Adult + 13yo, Group B: Solo)
     function calcBudget() {
-      const people = Math.max(1, parseInt(document.getElementById('peopleCount').value || 1));
-      let perPerson = 0;
+      let sumA = 0;
+      let sumB = 0;
       document.querySelectorAll('#budgetRows tr').forEach(tr => {
-        const inp = tr.querySelector('.twd-input');
+        const inpA = tr.querySelector('.a-input');
+        const inpB = tr.querySelector('.b-input');
         const cell = tr.querySelector('.row-total');
-        if (inp) {
-          const val = parseFloat(inp.value || 0);
-          perPerson += val;
-          if (cell) cell.textContent = 'NT$ ' + Math.round(val * people).toLocaleString();
-        }
+        const valA = inpA ? parseFloat(inpA.value || 0) : 0;
+        const valB = inpB ? parseFloat(inpB.value || 0) : 0;
+        sumA += valA;
+        sumB += valB;
+        if (cell) cell.textContent = 'NT$ ' + Math.round(valA + valB).toLocaleString();
       });
-      document.getElementById('perPersonTwd').textContent = 'NT$ ' + Math.round(perPerson).toLocaleString();
-      document.getElementById('totalTwd').textContent = 'NT$ ' + Math.round(perPerson * people).toLocaleString();
-      document.getElementById('perDayTwd').textContent = 'NT$ ' + Math.round(perPerson / 3).toLocaleString();
+      document.getElementById('groupATwd').textContent = 'NT$ ' + Math.round(sumA).toLocaleString();
+      document.getElementById('groupBTwd').textContent = 'NT$ ' + Math.round(sumB).toLocaleString();
+      document.getElementById('totalTwd').textContent = 'NT$ ' + Math.round(sumA + sumB).toLocaleString();
     }
 
     // Packing & Pre-trip Checklist with localStorage persistence
